@@ -1,15 +1,20 @@
 FROM alpine:latest
 
-RUN apk add --no-cache curl openssl ca-certificates \
-    && curl -L -o /usr/local/bin/hysteria https://download.hysteria.network/app/latest/hysteria-linux-amd64 \
-    && chmod +x /usr/local/bin/hysteria \
-    && mkdir -p /etc/hysteria \
-    && openssl req -x509 -nodes -newkey ec:<(openssl ecparam -name prime256v1) \
-       -keyout /etc/hysteria/server.key -out /etc/hysteria/server.crt \
-       -subj "/CN=bing.com" -days 3650
+RUN apk add --no-cache curl ca-certificates tar \
+    && ARCH=$(uname -m) \
+    && if [ "$ARCH" = "x86_64" ]; then SB_ARCH="amd64"; elif [ "$ARCH" = "aarch64" ]; then SB_ARCH="arm64"; else SB_ARCH="amd64"; fi \
+    && curl -sL "https://api.github.com/repos/SagerNet/sing-box/releases/latest" \
+       | grep "browser_download_url.*linux-${SB_ARCH}.tar.gz" \
+       | head -n 1 \
+       | cut -d '"' -f 4 \
+       | xargs -I {} curl -sL "{}" -o /tmp/sb.tar.gz \
+    && tar -xzf /tmp/sb.tar.gz -C /tmp \
+    && mv /tmp/sing-box-*/sing-box /usr/local/bin/sing-box \
+    && chmod +x /usr/local/bin/sing-box \
+    && rm -rf /tmp/sb.tar.gz /tmp/sing-box-*
 
-COPY config.yaml /etc/hysteria/config.yaml
+COPY config.json /etc/sing-box/config.json
 
-EXPOSE 8443/udp
+EXPOSE 8000
 
-CMD ["/usr/local/bin/hysteria", "server", "-c", "/etc/hysteria/config.yaml"]
+CMD ["/usr/local/bin/sing-box", "run", "-c", "/etc/sing-box/config.json"]
